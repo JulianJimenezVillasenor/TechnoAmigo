@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Mascota VR Interactiva en el Bosque</title>
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <script src="https://unpkg.com/aframe-environment-component/dist/aframe-environment-component.min.js"></script>
+
+    <style>
+        /* Estilos basicos para el mensaje de estado */
+        #status {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            font-family: sans-serif;
+            z-index: 1000;
+            border-radius: 5px;
+            font-size: 1.1em;
+            text-align: center;
+        }
+        /* Estilo para que el cursor de A-Frame se vea correctamente */
+        .a-scene {
+            cursor: default !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="status">Iniciando Experiencia...</div>
+
+    <a-scene vr-mode-ui="enabled: true">
+
+        <a-entity environment="preset: forest; lighting: distant; playArea: 10; fog: 0.5"></a-entity>
+
+        <a-gltf-model
+            id="mascota"
+            class="interactive"
+            src="https://cdn.aframe.io/models/glTF-2.0/duck/duck.gltf"
+            position="0 0.8 -2.5"
+            rotation="0 180 0"
+            scale="0.01 0.01 0.01"
+            animation__rotar="property: rotation; to: 0 540 0; dur: 8000; easing: linear; loop: true"
+            animation__saltar="property: position; to: 0 0.9 -2.5; dir: alternate; dur: 1000; easing: easeInSine; loop: true"
+        >
+        </a-gltf-model>
+        
+        <a-entity
+            camera
+            look-controls
+            wasd-controls="acceleration: 100; fly: false"
+            position="0 1.6 0"
+        >
+            <a-cursor
+                raycaster="objects: .interactive; far: 5;"
+                color="#FFF"
+                fuse="true"
+                timeout="1500"
+            ></a-cursor>
+        </a-entity>
+
+    </a-scene>
+
+    <script>
+        // --- 1. Configuracion de Variables y APIs ---
+        const mascotaElement = document.getElementById('mascota');
+        const statusElement = document.getElementById('status');
+        const synth = window.speechSynthesis;
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        // --- 2. Funciones de Interaccion ---
+
+        function guardarInteraccion(transcripcion) {
+            const expediente = {
+                nino_id: "NIÑO_123",
+                fecha: new Date().toISOString(),
+                pregunta: "Como te fue en tu dia hoy?", // Texto simplificado
+                respuesta: transcripcion
+            };
+
+            statusElement.textContent = `REGISTRO GUARDADO: "${transcripcion}"`;
+            console.log("--- REGISTRO GUARDADO EN BASE DE DATOS (Pendiente) ---");
+            console.log(expediente);
+        }
+
+        //Posible funcion voz mascota
+        function mascotaHabla(texto, callback) {
+            if (!synth) {
+                statusElement.textContent = "Error: Sintesis de voz no soportada.";
+                return;
+            }
+
+            const voices = synth.getVoices();
+            const utterance = new SpeechSynthesisUtterance(texto);
+            utterance.lang = 'es-ES';
+            
+            utterance.voice = voices.find(v => v.lang === 'es-ES' && v.name.includes('Google')) || voices.find(v => v.lang === 'es-ES') || voices[0];
+            
+            utterance.onstart = () => {
+                statusElement.textContent = `MASCOTA DICE: "${texto}"`;
+            };
+           
+            utterance.onerror = (event) => {
+                 console.error('Speech synthesis error', event.error);
+            };
+
+            utterance.onend = () => {
+                if (callback) {
+                    callback();
+                }
+            };
+            
+            synth.speak(utterance);
+        }
+
+        function escucharRespuesta() {
+            if (!Recognition) {
+                statusElement.textContent = "Error: Reconocimiento de voz no soportado.";
+                return;
+            }
+
+            const recognition = new Recognition();
+            recognition.continuous = false;  
+            recognition.lang = 'es-ES';
+            recognition.interimResults = false;  
+
+            
+            recognition.onstart = () => {
+                statusElement.textContent = "ESCUCHANDO... Di tu respuesta!";
+            };
+
+            
+            recognition.onresult = (event) => {
+                const transcripcion = event.results[0][0].transcript;
+                statusElement.textContent = "Tu respuesta: " + transcripcion;
+                guardarInteraccion(transcripcion);
+            };
+
+            
+            recognition.onerror = (event) => {
+                statusElement.textContent = "Error en el microfono. Reintentando...";
+                console.error('Speech recognition error', event.error);
+                setTimeout(iniciarInteraccion, 3000);  
+            };
+            
+            recognition.start();
+        }
+
+        function iniciarInteraccion() {
+            //Texto a voz
+            const pregunta = "Que lindo dia de bosque. Cuentame, como te fue en tu dia hoy?";
+            
+            mascotaHabla(pregunta, () => {
+                escucharRespuesta();
+            });
+        }
+
+        mascotaElement.addEventListener('click', () => {
+            if (statusElement.textContent.includes('ESCUCHANDO')) {
+                return;
+            }
+             
+            const respuestaClick = "Gracias por interactuar conmigo. Hagamos la pregunta ahora.";
+            mascotaHabla(respuestaClick, () => {
+                 iniciarInteraccion(); 
+            });
+        });
+
+        // --- 4. Inicio del Flujo ---
+        document.querySelector('a-scene').addEventListener('loaded', () => {
+             if(synth.getVoices().length === 0) {
+                 synth.onvoiceschanged = () => {
+                     setTimeout(iniciarInteraccion, 1500);  
+                 };
+            } else {
+                 setTimeout(iniciarInteraccion, 1500);  
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor 3D Interactivo</title>
+    
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background-color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+        }
+
+        model-viewer {
+            width: 80vw;
+            height: 80vh;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            background-color: #ffffff;
+            /* El visor debe ser visible desde el inicio, incluso sin modelo */
+        }
+        
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        
+        #file-input {
+            display: none;
+        }
+
+        .upload-button {
+            padding: 10px 20px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .upload-button:hover {
+            background-color: #2980b9;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Visor 3D</h1>
+
+    <div class="controls">
+        <input type="file" id="file-input" accept=".glb, .gltf, .zip">
+        
+        <label for="file-input" class="upload-button">
+            Cargar Modelo GLB/GLTF 📁
+        </label>
+        
+        <span id="status-message"></span>
+    </div>
+
+    <model-viewer
+        id="model-viewer"
+        alt="Modelo 3D cargado localmente"
+        camera-controls
+        touch-action="none"
+        auto-rotate
+        ar
+        shadow-intensity="1" 
+        exposure="1.2"
+    >
+    </model-viewer>
+
+    <script>
+        // 5. Función de JavaScript para manejar la carga de archivos
+        document.getElementById('file-input').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            const modelViewer = document.getElementById('model-viewer');
+            const statusMessage = document.getElementById('status-message');
+
+            if (file) {
+                // Verificar si el archivo es un GLB o GLTF
+                const fileName = file.name.toLowerCase();
+                if (fileName.endsWith('.glb') || fileName.endsWith('.gltf') || fileName.endsWith('.zip')) {
+                    statusMessage.textContent = `Cargando: ${file.name}...`;
+
+                    // Crea un URL de objeto para el archivo local
+                    // Esto permite que model-viewer lo lea desde el navegador
+                    const fileUrl = URL.createObjectURL(file);
+                    
+                    // Asigna el URL al atributo src del visor
+                    modelViewer.src = fileUrl;
+                    
+                    // Opcional: Establece una posicion inicial para que se vea correctamente
+                    modelViewer.cameraOrbit = '0deg 75deg 105%';
+                    
+                    // Limpia el mensaje despues de un tiempo
+                    setTimeout(() => {
+                        statusMessage.textContent = 'Modelo cargado exitosamente.';
+                    }, 1000);
+
+                } else {
+                    statusMessage.textContent = 'Error: Solo se aceptan archivos .glb, .gltf o .zip.';
+                    modelViewer.src = ''; // Limpia el visor si el tipo es incorrecto
+                }
+            }
+        });
+    </script>
+
+</body>
+</html>
